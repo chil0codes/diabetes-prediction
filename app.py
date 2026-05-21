@@ -5,7 +5,14 @@ import joblib
 import shap
 import matplotlib.pyplot as plt
 
-# Hide default Streamlit menu and footer
+# ── Page config MUST be first ─────────────────────────────
+st.set_page_config(
+    page_title="Diabetes Risk Predictor",
+    page_icon="🩺",
+    layout="centered"
+)
+
+# ── Hide default Streamlit menu and footer ────────────────
 hide_style = """
     <style>
     #MainMenu {visibility: hidden;}
@@ -14,34 +21,29 @@ hide_style = """
 """
 st.markdown(hide_style, unsafe_allow_html=True)
 
-#Page config
-st.set_page_config(
-    page_title = "Diabetes Risk Predictor",
-    layout = "centered"
-)
-
-#Load saved model artifacts
+# ── Load saved model artifacts ────────────────────────────
 @st.cache_resource
 def load_artifacts():
-    model = joblib.load('diabetes_model.pkl')
+    model  = joblib.load('diabetes_model.pkl')
     scaler = joblib.load('scaler.pkl')
-    imputer = joblib.load('imputer.pkl')
-    return model, scaler, imputer
+    return model, scaler
 
-model, scaler, imputer = load_artifacts()
+model, scaler = load_artifacts()
 
-#App Header
-st.title("Diabetes Risk Predictor")
+# ── App Header ────────────────────────────────────────────
+st.title("🩺 Diabetes Risk Predictor")
 st.markdown("""
 This app predicts the likelihood of diabetes based on clinical measurements.
-Fill in the patient details below and click **Predict**
+Fill in the patient details below and click **Predict**.
+
+> ⚠️ This tool is for educational purposes only and is not medical advice.
 """)
 
-#Sidebar Inputs
+# ── Sidebar Inputs ────────────────────────────────────────
 st.sidebar.header("Patient Information")
 
 pregnancies = st.sidebar.number_input(
-    "Pregnancies", min_value=0, max_value=20, value = 1,
+    "Pregnancies", min_value=0, max_value=20, value=1,
     help="Number of times pregnant"
 )
 glucose = st.sidebar.slider(
@@ -57,7 +59,7 @@ skin_thickness = st.sidebar.slider(
     help="Triceps skin fold thickness"
 )
 insulin = st.sidebar.slider(
-    "Insulin (UI/mL)", min_value=0, max_value=900, value=80,
+    "Insulin (IU/mL)", min_value=0, max_value=900, value=80,
     help="2-hour serum insulin"
 )
 bmi = st.sidebar.slider(
@@ -65,17 +67,19 @@ bmi = st.sidebar.slider(
     help="Body mass index"
 )
 dpf = st.sidebar.slider(
-    "Diabetes Pedigree Function", min_value=0.0, max_value=3.0, value=0.5, step=0.01,
+    "Diabetes Pedigree Function", min_value=0.0, max_value=3.0,
+    value=0.5, step=0.01,
     help="Genetic diabetes risk score"
 )
 age = st.sidebar.slider(
-    "Age", min_value=18, max_value=100, value=30, 
+    "Age", min_value=18, max_value=100, value=30,
     help="Patient age in years"
 )
 
-#Predict Button
-if st.sidebar.button("Predict", use_container_width=True):
-    #Input DataFrame
+# ── Predict Button ────────────────────────────────────────
+if st.sidebar.button("🔍 Predict", use_container_width=True):
+
+    # Build input dataframe
     input_data = pd.DataFrame([{
         'Pregnancies':              pregnancies,
         'Glucose':                  glucose,
@@ -87,13 +91,23 @@ if st.sidebar.button("Predict", use_container_width=True):
         'Age':                      age
     }])
 
-    #Preprocess
-    cols_to_impute = ['Glucose','BloodPressure','SkinThickness','Insulin','BMI']
-    input_data[cols_to_impute] = imputer.transform(input_data[cols_to_impute])
+    # ── Preprocess — replace zeros with training medians ──
+    medians = {
+        'Glucose':       117.0,   # ← paste your actual values here
+        'BloodPressure': 72.0,
+        'SkinThickness': 23.0,
+        'Insulin':       125.0,
+        'BMI':           32.0
+    }
+
+    for col, median_val in medians.items():
+        if input_data[col].values[0] == 0:
+            input_data[col] = median_val
+
     input_scaled = scaler.transform(input_data)
 
-    # Predict
-    prediction = model.predict(input_scaled)[0]
+    # ── Predict ───────────────────────────────────────────
+    prediction  = model.predict(input_scaled)[0]
     probability = model.predict_proba(input_scaled)[0][1]
 
     # ── Result Display ────────────────────────────────────
